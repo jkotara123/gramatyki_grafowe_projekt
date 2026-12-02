@@ -4,10 +4,15 @@ from base import Rule
 class P0(Rule):
 	@property
 	def _compat_divisible(self):
-		return self.g.compat_divisible(self.ts[0])
+		t, = self.ts
+		return self.g.compat_divisible(t)
 
 	def iff(self):
-		return len(self.ts) == 1 and self._compat_divisible and not self.tris[0]["refine"]
+		if len(self.ts) != 1:
+			return False
+		tri, = self.tris
+		return self._compat_divisible and not tri["refine"]
 
 	def apply(self):
-		self.g.add_node(self.ts[0], refine=True) # r: 0 -> 1
+		t, = self.ts
+		self.g.add_node(t, refine=True) # r: 0 -> 1
