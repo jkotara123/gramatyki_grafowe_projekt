@@ -111,7 +111,7 @@ class TriMesh(nx.DiGraph):
 			self.refine(po_t)
 		else:
 			# apply rule P0
-			p = P0(self, t)
+			p = P0(self, [t])
 			if p.iff(): p.apply()
 
 	def assert_tri(self, t):
