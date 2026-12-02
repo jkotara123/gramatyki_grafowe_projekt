@@ -3,9 +3,9 @@ import matplotlib.pyplot as plt
 import matplotlib.patches as pat
 import matplotlib.collections as pcl
 import networkx as nx
+import math
 
-
-def trimesh_vis_cp(g, pos=None, node_radius=1.0, bond_radius=0.2):
+def trimesh_vis_cp(g, pos=None, node_radius=1.0, bond_radius=0.2, ax=None):
 	node_style = {
 		"edgecolor": "#000", "facecolor": "#fff"
 	}
@@ -16,17 +16,20 @@ def trimesh_vis_cp(g, pos=None, node_radius=1.0, bond_radius=0.2):
 		"edgecolor": "#000", "width": 0.5
 	}
 	if pos is None:
-		pos = nx.spring_layout(g, seed=42)
+		pos = nx.spring_layout(g, seed=42, scale=4)
 	
-	fig, ax = plt.subplots(figsize=(10, 7))
-	
+	own_figure = ax is None
+
+	if own_figure:
+		fig, ax = plt.subplots(figsize=(10, 7))
+		
 	def text(x, y, text):
 		ax.text(
-			x, y, text, 
-			horizontalalignment='center', 
-			verticalalignment='center'
+			x, y, text,
+			horizontalalignment='center',
+			verticalalignment='center',
+			fontsize=9
 		)
-
 
 	for t, tri in g.nodes(data=True):
 		x, y = pos[t]
@@ -34,39 +37,71 @@ def trimesh_vis_cp(g, pos=None, node_radius=1.0, bond_radius=0.2):
 		refine = int(tri["refine"])
 		text(x, y, f"{t}\nR={refine}")
 	
+	bond_pos = {}
+
+	for t, tri in g.nodes(data=True):
+		x, y = pos[t]
+
+		for bond in tri["bonds"]:
+			angle = math.pi / 2 + 2 * math.pi * bond.b / 3
+
+			bx = x + node_radius * math.cos(angle)
+			by = y + node_radius * math.sin(angle)
+
+			bond_pos[t, bond.b] = (bx, by)
+
+			style = bond_style.copy()
+
+			if bond.break_edge:
+				style["facecolor"] = "limegreen"
+
+			ax.add_patch(
+				pat.Circle((bx, by), bond_radius, **style)
+			)
+
+			text(bx, by, str(bond.b))
+
+			distance = node_radius + bond_radius + 0.65
+
+			text(
+				x + distance * math.cos(angle),
+				y + distance * math.sin(angle),
+				f"RE={int(bond.refine_edge)}\n"
+				f"B={int(bond.boundary)}\n"
+				f"BR={int(bond.break_edge)}"
+			)
+
+	seen = set()
+
 	for t0, t1, edge in g.edges(data=True):
-		x0, y0 = pos[t0]
-		x1, y1 = pos[t1]
-		dx, dy = x1 - x0, y1 - y0
-		dlen = norm((x0, y0), (x1, y1))
-		if dlen < 2*node_radius:
-			# don't even bother if nodes are too close
+		a = (t0, edge["from_bond"])
+		b = (t1, edge["to_bond"])
+
+		pair = frozenset((a, b))
+
+		if pair in seen:
 			continue
-		# move the arrow out of the circles
-		px = dx / dlen * node_radius
-		py = dy / dlen * node_radius	
-		x0 += px
-		y0 += py
-		adx = dx - 2*px
-		ady = dy - 2*py
-		ax.add_patch(pat.Arrow(x0, y0, adx, ady, **edge_style))
-		# bond
-		x0 -= dx / dlen * bond_radius
-		y0 -= dy / dlen * bond_radius
-		ax.add_patch(pat.Circle((x0, y0), bond_radius, **bond_style))
-		tri0 = g.nodes[t0]
-		bond = tri0["bonds"][edge["from_bond"]]
-		attrs = []
-		if bond.refine_edge:
-			attrs.append("RE")
-		if bond.boundary:
-			attrs.append("B")
-		if bond.break_edge:
-			attrs.append("BR")
-		attrs_text = ",".join(attrs)
-		text(x0, y0, f"{bond.b}\n{attrs_text}")
+
+		seen.add(pair)
+
+		x0, y0 = bond_pos[a]
+		x1, y1 = bond_pos[b]
+
+		ax.plot([x0, x1], [y0, y1], color="black", zorder=0)
 
 
-	ax.autoscale()
-	plt.axis('equal')
-	plt.show()
+	extent = node_radius + bond_radius + 1.0
+
+	xs, ys = zip(*(pos[t] for t in g.nodes))
+
+	ax.set_xlim(min(xs) - extent, max(xs) + extent)
+	ax.set_ylim(min(ys) - extent, max(ys) + extent)
+
+	ax.set_aspect("equal", adjustable="box")
+	ax.set_anchor("C")
+	ax.set_axis_off()
+
+	if own_figure:
+		plt.show()
+
+	return ax

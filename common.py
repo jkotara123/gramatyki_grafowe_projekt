@@ -117,7 +117,7 @@ class TriMesh(nx.DiGraph):
 	def assert_tri(self, t):
 		"""Assert that the triangle is valid. """
 		# Check if not too many edges are connected
-		assert self.degree[t] <= 3
+		assert self.out_degree[t] <= 3
 		# Check triangle data integrity
 		tri = self.nodes[t]
 		bonds = tri["bonds"]
