@@ -1,10 +1,5 @@
-from p0 import P0
 from common import TriMesh, quad_mesh
-from draw import trimesh_vis_cp, trimesh_vis_vert
-
-
-T0 = "T0" # label
-T1 = "T1" # label
+from draw import trimesh_vis_vert
 
 
 if __name__ == "__main__":
