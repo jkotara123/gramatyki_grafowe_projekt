@@ -40,6 +40,7 @@ def test_p1_apply(re):
     assert snapshot(g) == expected
 
 
+# Odrzucenie P1 przy niepoprawnych atrybutach lub strukturze
 @pytest.mark.parametrize("invalid", [
     "R=0", "BR on RE", "BR on other", "no RE", "two RE",
     "two bonds", "four bonds", "self loop",
@@ -72,6 +73,7 @@ def test_p1_rejects(invalid):
     assert snapshot(g) == before
 
 
+# Niepoprawny wybór wierzchołków: brak, nadmiar lub brak w grafie
 @pytest.mark.parametrize("ts", [[], [T0, "T1"], ["missing"]])
 def test_p1_invalid_selection(ts):
     g = make_graph()
@@ -83,6 +85,7 @@ def test_p1_invalid_selection(ts):
     assert snapshot(g) == before
 
 
+# Zachowanie osadzenia produkcji w większym grafie
 def test_p1_in_larger_graph():
     g = make_graph()
     neighbors = [
@@ -107,6 +110,7 @@ def test_p1_in_larger_graph():
     assert snapshot(g) == expected
 
 
+# Odrzucenie ponownego zastosowania P1 do tego samego elementu
 def test_p1_repeated():
     g = make_graph()
     p = P1(g, [T0])
