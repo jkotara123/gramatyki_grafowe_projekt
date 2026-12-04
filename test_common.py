@@ -14,11 +14,25 @@ def test_cons_one_tri():
 	g.assert_tri(T0)
 	# TODO: test boundary bonds - maybe as a part of assert_tri()?
 
+
 def make_two_tris() -> TriMesh:
 	g = TriMesh()
 	g.add_tri(T0, VERT_POS)
 	g.add_tri(T1, VERT_POS)
 	return g
+
+
+def test_gluuuueee():
+	g = TriMesh()
+	g.add_tri(T0, VERT_POS)
+	g.add_tri(T1, VERT_POS)
+	g.glue_tris(T0, 0, T1, 0)
+	assert not g.nodes[T0]["bonds"][0].boundary
+	assert g.nodes[T0]["bonds"][1].boundary
+	assert g.nodes[T0]["bonds"][2].boundary
+	assert not g.nodes[T1]["bonds"][0].boundary
+	assert g.nodes[T1]["bonds"][1].boundary
+	assert g.nodes[T1]["bonds"][2].boundary
 
 
 def test_compat_div_refine_to_refine():
@@ -29,17 +43,16 @@ def test_compat_div_refine_to_refine():
 	assert g.compat_divisible(T1)
 
 
-def test_compat_div_refine_to_boundary():
+def test_compat_div_refine_to_not_refine():
 	g = make_two_tris()
 	# mark T1/1 (bond 1) as boundary
-	g.nodes[T1]["bonds"][1].boundary = True
-	# glue the tris by the refinement edge and boundary edge
+	# glue the tris by the refinement edge 
 	g.glue_tris(T0, 0, T1, 1)
 	assert not g.compat_divisible(T0)
-	assert not g.compat_divisible(T1)
+	assert g.compat_divisible(T1) # because the RE is boundary
+
 
 def test_compat_div_refine_and_boundary():
 	g = make_two_tris()
 	# mark T1/1 (bond 1) as boundary
-	g.nodes[T0]["bonds"][0].boundary = True
 	assert g.compat_divisible(T0)

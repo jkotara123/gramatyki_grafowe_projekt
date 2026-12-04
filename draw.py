@@ -105,3 +105,60 @@ def trimesh_vis_cp(g, pos=None, node_radius=1.0, bond_radius=0.2, ax=None):
 		plt.show()
 
 	return ax
+
+
+def trimesh_vis_vert(g, ax=None):
+	base_style = {
+		"edgecolor": "#000", "facecolor": "#fff"
+	}
+	edge_style = {
+		"edgecolor": "#000", "width": 0.5
+	}
+	
+	own_figure = ax is None
+
+	if own_figure:
+		fig, ax = plt.subplots(figsize=(10, 7))
+		
+	def text(x, y, text):
+		ax.text(
+			x, y, text,
+			horizontalalignment='center',
+			verticalalignment='center',
+			fontsize=9
+		)
+
+	def center(verts):
+		xa, ya = 0, 0
+		for vert in verts:
+			x, y = vert
+			xa += x
+			ya += y
+		
+		n = len(verts)
+		assert n > 0
+		return xa / n, ya / n
+
+	for t, tri in g.nodes(data=True):
+		verts = tri["verts"]
+		for b, bond in enumerate(tri["bonds"]):
+			style = dict(base_style)
+			if bond.refine_edge:
+				style["edgecolor"] = "#f00"
+			ax.add_patch(pat.Polygon(g.vert_pos(t, b), **style))
+		x, y = center(verts)
+		text(x, y, f"{t}")
+
+	# xs, ys = zip(*(pos[t] for t in g.nodes))
+
+	ax.set_xlim(-2, +2)
+	ax.set_ylim(-2, +2)
+
+	ax.set_aspect("equal", adjustable="box")
+	ax.set_anchor("C")
+	ax.set_axis_off()
+
+	if own_figure:
+		plt.show()
+
+	return ax
