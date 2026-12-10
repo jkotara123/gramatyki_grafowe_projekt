@@ -9,7 +9,7 @@ class P2(Rule):
         return len(bonds) == 3 and sum(b.refine_edge for b in bonds) == 1
 
     def _target(self):
-        """Return the neighbour triangle to be marked for refinement, or None. """
+        """Return the neighbour triangle to be marked for refinement, or None."""
         if len(self.ts) != 2:
             return None
         t0, t1 = self.ts
@@ -21,7 +21,9 @@ class P2(Rule):
         for src, dst in ((t0, t1), (t1, t0)):
             edge = self.g.edges[src, dst]
             src_bond = self.g.nodes[src]["bonds"][edge["from_bond"]]
-            dst_bonds = [b for b in self.g.nodes[dst]["bonds"] if b.b != edge["to_bond"]]
+            dst_bonds = [
+                b for b in self.g.nodes[dst]["bonds"] if b.b != edge["to_bond"]
+            ]
             if any(b.break_edge for b in self.g.nodes[dst]["bonds"]):
                 continue
             if not src_bond.break_edge:
@@ -44,5 +46,5 @@ class P2(Rule):
             if b.refine_edge:
                 b.break_edge = True
                 return True
-        
+
         return False
