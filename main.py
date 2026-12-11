@@ -1,6 +1,5 @@
-from common import TriMesh, quad_mesh
-from draw import trimesh_vis_vert
-
+from common import TriMesh
+from draw import visualize_refinement
 
 if __name__ == "__main__":
 	g = TriMesh()
@@ -17,4 +16,5 @@ if __name__ == "__main__":
 	g.glue_tris(1, 1, 2, 2)
 	g.glue_tris(2, 1, 3, 2)
 	g.glue_tris(3, 1, 0, 2)
-	trimesh_vis_vert(g)
+
+	visualize_refinement(g, 0)

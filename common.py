@@ -109,31 +109,86 @@ class TriMesh(nx.DiGraph):
 		neigh_bond = neigh_tri["bonds"][neigh_b]
 		return neigh_bond.refine_edge
 
-	def refine(self, t):
-		"""Try refining the triangle mesh. """
+	def refine(self, t, *, on_step=None):
+		"""Try refining the mesh, optionally reporting each applied rule."""
 		# per "Newest Vertex Bisection of Triangles Algorithm" page 19
 		# step 1.
 		p0 = P0(self, [t])
 		if not p0.iff(): return False
 		p0.apply()
+		if on_step is not None:
+			on_step(t, "P0: marked the triangle for refinement")
 		# step 2.
 		p1 = P1(self, [t])
 		if not p1.iff(): return False
 		p1.apply()
+		if on_step is not None:
+			on_step(t, "P1: marked the refinement edge for splitting")
 		# step 3.
 		p4 = P4(self, [t])
-		if p4.iff(): p4.apply()
+		if p4.iff():
+			p4.apply()
+			if on_step is not None:
+				on_step(t, "P4: split at the boundary")
 		# step 4.
 		# get refined bond - it is also opposite of the peak
 		bond = self.peak_opposite(t)
 		po_t, _ = self.neigh(t, bond.b)
 		p3 = P3(self, [t, po_t])
-		if p3.iff(): p3.apply()
+		if p3.iff():
+			p3.apply()
+			if on_step is not None:
+				on_step(t, f"P3: split together with {po_t}")
 		# step 5.
 		p2 = P2(self, [t, po_t])
-		if p2.iff(): p2.apply()
+		if p2.iff():
+			p2.apply()
+			if on_step is not None:
+				on_step(t, f"P2: passed the break mark to {po_t}")
 
 
+
+	def refine_iterative(self, start, *, on_step=None):
+		"""Bisect the starting triangle's refinement edge without recursion.
+
+		Split blocking neighbours first, then retry their waiting triangles.
+		Return False if blocked or cyclic; earlier splits are not rolled back.
+		The optional on_step(label, message) callback observes the live mesh.
+		"""
+		if start not in self:
+			if on_step is not None:
+				on_step(start, "Stopped: triangle not found")
+			return False
+		stack = self.compat_stack
+		stack.append(start)
+		active = {start}
+		try:
+			while stack:
+				t = stack[-1]
+				if on_step is not None:
+					on_step(t, "Considering triangle")
+				if self.refine(t, on_step=on_step):
+					active.remove(stack.pop())
+					continue
+
+				bond = self.peak_opposite(t)
+				if bond is None or bond.boundary:
+					if on_step is not None:
+						on_step(t, "Stopped: cannot split this triangle")
+					return False
+				neighbour, _ = self.neigh(t, bond.b)
+				if neighbour is None or neighbour in active or self.compat_divisible(t):
+					if on_step is not None:
+						reason = "dependency cycle" if neighbour in active else "cannot split this triangle"
+						on_step(t, f"Stopped: {reason}")
+					return False
+				# A split may move this glue to a new child. Keep only the
+				# waiting triangle on the stack and look up its glue on retry.
+				stack.append(neighbour)
+				active.add(neighbour)
+			return True
+		finally:
+			stack.clear()
 
 	def assert_tri(self, t):
 		"""Assert that the triangle is valid. """

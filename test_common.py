@@ -1,3 +1,5 @@
+import pytest
+
 from common import TriMesh
 
 
@@ -56,3 +58,56 @@ def test_compat_div_refine_and_boundary():
 	g = make_two_tris()
 	# mark T1/1 (bond 1) as boundary
 	assert g.compat_divisible(T0)
+
+
+def assert_conforming(g):
+	for t in g:
+		g.assert_tri(t)
+		for bond in g.nodes[t]["bonds"]:
+			neighbour, index = g.neigh(t, bond.b)
+			assert bond.boundary == (neighbour is None)
+			if neighbour is not None:
+				assert g.neigh(neighbour, index) == (t, bond.b)
+				assert set(g.vert_pos(t, bond.b)) == set(g.vert_pos(neighbour, index))
+
+
+def test_refine_iterative_boundary():
+	g = TriMesh()
+	g.add_tri(T0, [(0, 0), (2, 0), (0, 2)])
+	assert g.refine_iterative(T0)
+	assert len(g) == 2
+	assert (1, 0) in g.nodes[T0]["verts"]
+	assert g.refine_iterative(T0)
+	assert len(g) == 3
+	assert not g.compat_stack
+	assert_conforming(g)
+
+
+@pytest.mark.parametrize("premarked", [False, True])
+def test_refine_iterative_retries_after_neighbours_split(premarked):
+	g = TriMesh()
+	g.add_tri("A", [(0, 2), (2, 0), (2, 2)])
+	g.add_tri("B", [(0, 0), (2, 0), (0, 2)])
+	g.add_tri("C", [(1, -2), (2, 0), (0, 0)])
+	g.glue_tris("A", 0, "B", 1)
+	g.glue_tris("B", 0, "C", 1)
+	g.nodes["A"]["bonds"][0].break_edge = premarked
+	assert not g.compat_divisible("A")
+	assert not g.compat_divisible("B")
+	assert g.refine_iterative("A")
+	assert len(g) == 8  # One boundary split, then two paired splits.
+	assert (1, 1) in g.nodes["A"]["verts"]
+	assert not any(b.break_edge for t in g for b in g.nodes[t]["bonds"])
+	assert not g.compat_stack
+	assert_conforming(g)
+
+
+def test_refine_iterative_stops_at_cycle():
+	g = make_two_tris()
+	g.add_tri("T2", VERT_POS)
+	g.glue_tris(T0, 0, T1, 1)
+	g.glue_tris(T1, 0, "T2", 1)
+	g.glue_tris("T2", 0, T0, 1)
+	assert not g.refine_iterative(T0)
+	assert len(g) == 3
+	assert not g.compat_stack

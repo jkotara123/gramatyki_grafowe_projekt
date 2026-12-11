@@ -1,11 +1,13 @@
+from copy import deepcopy
 from common import norm
 import matplotlib.pyplot as plt
 import matplotlib.patches as pat
 import matplotlib.collections as pcl
+from matplotlib.widgets import Button
 import networkx as nx
 import math
 
-def trimesh_vis_cp(g, pos=None, node_radius=1.0, bond_radius=0.2, ax=None):
+def trimesh_vis_cp(g, pos=None, node_radius=1.0, bond_radius=0.2, ax=None, current=None):
 	node_style = {
 		"edgecolor": "#000", "facecolor": "#fff"
 	}
@@ -33,7 +35,8 @@ def trimesh_vis_cp(g, pos=None, node_radius=1.0, bond_radius=0.2, ax=None):
 
 	for t, tri in g.nodes(data=True):
 		x, y = pos[t]
-		ax.add_patch(pat.Circle((x, y), node_radius, **node_style))
+		style = dict(node_style, facecolor="#ffdb70") if t == current else node_style
+		ax.add_patch(pat.Circle((x, y), node_radius, **style))
 		refine = int(tri["refine"])
 		text(x, y, f"{t}\nR={refine}")
 	
@@ -92,10 +95,10 @@ def trimesh_vis_cp(g, pos=None, node_radius=1.0, bond_radius=0.2, ax=None):
 
 	extent = node_radius + bond_radius + 1.0
 
-	xs, ys = zip(*(pos[t] for t in g.nodes))
-
-	ax.set_xlim(min(xs) - extent, max(xs) + extent)
-	ax.set_ylim(min(ys) - extent, max(ys) + extent)
+	if pos:
+		xs, ys = zip(*pos.values())
+		ax.set_xlim(min(xs) - extent, max(xs) + extent)
+		ax.set_ylim(min(ys) - extent, max(ys) + extent)
 
 	ax.set_aspect("equal", adjustable="box")
 	ax.set_anchor("C")
@@ -107,7 +110,7 @@ def trimesh_vis_cp(g, pos=None, node_radius=1.0, bond_radius=0.2, ax=None):
 	return ax
 
 
-def trimesh_vis_vert(g, ax=None, explode=0.1):
+def trimesh_vis_vert(g, ax=None, explode=0.1, current=None):
 	base_style = {
 		"edgecolor": "#000", "facecolor": "#fff"
 	}
@@ -147,9 +150,14 @@ def trimesh_vis_vert(g, ax=None, explode=0.1):
 	for t, tri in g.nodes(data=True):
 		verts = tri["verts"]
 		c = center(verts)
+		if t == current:
+			ax.add_patch(pat.Polygon([lerp(v, c, explode) for v in verts], facecolor="#ffdb70"))
 		for b, bond in enumerate(tri["bonds"]):
 			style = dict(base_style)
-			if bond.refine_edge:
+			if bond.break_edge:
+				style["edgecolor"] = "forestgreen"
+				style["linewidth"] = 2.5
+			elif bond.refine_edge:
 				style["edgecolor"] = "#f00"
 			v1, v2 = g.vert_pos(t, b)
 			vp = (lerp(v1, c, explode), lerp(v2, c, explode))
@@ -157,10 +165,12 @@ def trimesh_vis_vert(g, ax=None, explode=0.1):
 		x, y = c
 		text(x, y, f"{t}")
 
-	# xs, ys = zip(*(pos[t] for t in g.nodes))
-
-	ax.set_xlim(-2, +2)
-	ax.set_ylim(-2, +2)
+	points = [point for _, tri in g.nodes(data=True) for point in tri["verts"]]
+	if points:
+		xs, ys = zip(*points)
+		pad = 0.1 * (max(max(xs) - min(xs), max(ys) - min(ys)) or 1)
+		ax.set_xlim(min(xs) - pad, max(xs) + pad)
+		ax.set_ylim(min(ys) - pad, max(ys) + pad)
 
 	ax.set_aspect("equal", adjustable="box")
 	ax.set_anchor("C")
@@ -170,3 +180,55 @@ def trimesh_vis_vert(g, ax=None, explode=0.1):
 		plt.show()
 
 	return ax
+
+
+def visualize_refinement(g, start, *, show=True):
+	"""Play back stack visits and rule applications without modifying g."""
+	working = deepcopy(g)
+	frames = []
+
+	def record(current, message):
+		frames.append((deepcopy(working), current, message))
+
+	working.refine_iterative(start, on_step=record)
+	# Use positions from the final graph so existing vertices do not jump around.
+	pos = nx.spring_layout(working, seed=42, scale=max(4, len(working) ** 0.5 * 2))
+	fig, (mesh_ax, graph_ax) = plt.subplots(1, 2, figsize=(13, 7))
+	fig.subplots_adjust(bottom=0.16, top=0.86)
+	previous = Button(fig.add_axes([0.34, 0.04, 0.14, 0.06]), "Previous")
+	following = Button(fig.add_axes([0.52, 0.04, 0.14, 0.06]), "Next")
+	title = fig.suptitle("")
+	index = 0
+
+	def render():
+		mesh, current, message = frames[index]
+		mesh_ax.clear()
+		graph_ax.clear()
+		trimesh_vis_vert(mesh, ax=mesh_ax, current=current)
+		trimesh_vis_cp(mesh, pos=pos, ax=graph_ax, current=current)
+		mesh_ax.set_title("Triangle mesh")
+		graph_ax.set_title("CP graph")
+		title.set_text(f"Step {index + 1} of {len(frames)} · Vertex {current}\n{message}")
+		for button, enabled in ((previous, index > 0), (following, index < len(frames) - 1)):
+			button.set_active(enabled)
+			button.label.set_color("black" if enabled else "0.55")
+		fig.canvas.draw_idle()
+
+	def move(offset):
+		nonlocal index
+		target = index + offset
+		if 0 <= target < len(frames):
+			index = target
+			render()
+
+	def on_key(event):
+		if event.key in ("left", "right"):
+			move(-1 if event.key == "left" else 1)
+
+	previous.on_clicked(lambda event: move(-1))
+	following.on_clicked(lambda event: move(1))
+	fig.canvas.mpl_connect("key_press_event", on_key)
+	render()
+	if show:
+		plt.show()
+	return fig
