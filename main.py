@@ -1,18 +1,14 @@
-from common import TriMesh
-from draw import trimesh_vis_cp
-
-
-T0 = "T0" # label
-T1 = "T1" # label
+from common import TriMesh, quad_mesh
+from draw import trimesh_vis_vert
 
 
 if __name__ == "__main__":
 	g = TriMesh()
-	vert_pos = [(-1,-1), (0,+1),(+1,-1)]
-	g.add_tri(T0, vert_pos)
-	g.add_tri(T1, vert_pos)
-	g.glue_tris(T0, 0, T1, 0)
-	g.assert_tri(T0)
-	g.assert_tri(T1)
-	g.refine(T0)
-	trimesh_vis_cp(g)
+	ll, lu, ul, uu = (-2,0), (0,+1), (0,-1), (+2,0)
+	g.add_tri(0, [ll, lu, ul])
+	g.add_tri(1, [lu, ul, uu])
+	g.glue_tris(0, 1, 1, 0)
+	trimesh_vis_vert(g)
+
+	g = quad_mesh()
+	trimesh_vis_vert(g)
