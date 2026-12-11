@@ -32,7 +32,7 @@ class TriMesh(nx.DiGraph):
 		super().__init__() # initialize the parent class
 		self.compat_stack = [] # compatible triangles stack
 
-	def add_tri(self, label, vert_pos):
+	def add_tri(self, label, vert_pos, refine_b=0):
 		"""Add new triangle. Vertex positions should consist of 3 coord pairs: 
 		`[(x0,y0), (x1,y1), (x2,y2)]`. """
 		assert len(vert_pos) == 3
@@ -41,7 +41,7 @@ class TriMesh(nx.DiGraph):
 			refine=False, # mark for refinement
 			# TODO: maybe pick the longest edge and not just the first?
 			# (see "Newest Vertex Bisection of Triangles Algorithm" page 7)
-			bonds=[Bond(0, refine_edge=True), Bond(1), Bond(2)], # bonds
+			bonds=[Bond(b, refine_edge=b==refine_b) for b in range(3)], # bonds
 			verts=vert_pos # vertex positions
 		)
 

@@ -107,7 +107,7 @@ def trimesh_vis_cp(g, pos=None, node_radius=1.0, bond_radius=0.2, ax=None):
 	return ax
 
 
-def trimesh_vis_vert(g, ax=None):
+def trimesh_vis_vert(g, ax=None, explode=0.1):
 	base_style = {
 		"edgecolor": "#000", "facecolor": "#fff"
 	}
@@ -139,14 +139,22 @@ def trimesh_vis_vert(g, ax=None):
 		assert n > 0
 		return xa / n, ya / n
 
+	def lerp(a, b, w):
+		ax, ay = a
+		bx, by = b
+		return (ax * (1 - w) + bx * w, ay * (1 - w) + by * w)
+
 	for t, tri in g.nodes(data=True):
 		verts = tri["verts"]
+		c = center(verts)
 		for b, bond in enumerate(tri["bonds"]):
 			style = dict(base_style)
 			if bond.refine_edge:
 				style["edgecolor"] = "#f00"
-			ax.add_patch(pat.Polygon(g.vert_pos(t, b), **style))
-		x, y = center(verts)
+			v1, v2 = g.vert_pos(t, b)
+			vp = (lerp(v1, c, explode), lerp(v2, c, explode))
+			ax.add_patch(pat.Polygon(vp, **style))
+		x, y = c
 		text(x, y, f"{t}")
 
 	# xs, ys = zip(*(pos[t] for t in g.nodes))
