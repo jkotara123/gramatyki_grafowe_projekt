@@ -70,3 +70,5 @@ class P4(Rule):
 			g.glue_tris(t_label, 2, ca_neigh, ca_neigh_bond)
 		if bc_neigh is not None:
 			g.glue_tris(n_label, 1, bc_neigh, bc_neigh_bond)
+		t["refine"] = False
+		return True

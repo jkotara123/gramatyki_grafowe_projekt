@@ -153,5 +153,7 @@ class P3(Rule):
 		# na pozostałych (nieprzepiętych) zewnętrznych bondach w t1 i t2 ustawić RE = True (zachowując ich obecne B i BR)
 		t1_stay_bond.refine_edge = True
 		t2_stay_bond.refine_edge = True
+		t1["refine"] = False
+		t2["refine"] = False
 		return True
 		

@@ -2,17 +2,16 @@ from base import Rule
 
 
 class P0(Rule):
-	@property
-	def _compat_divisible(self):
-		t, = self.ts
-		return self.g.compat_divisible(t)
+    def iff(self):
+        if len(self.ts) != 1 or self.ts[0] not in self.g:
+            return False
+        tri, = self.tris
+        bonds = tri['bonds']
+        return (not tri['refine'] and len(bonds) == 3
+                and sum(b.refine_edge for b in bonds) == 1)
 
-	def iff(self):
-		if len(self.ts) != 1:
-			return False
-		tri, = self.tris
-		return self._compat_divisible and not tri["refine"]
-
-	def apply(self):
-		t, = self.ts
-		self.g.add_node(t, refine=True) # r: 0 -> 1
+    def apply(self):
+        if not self.iff():
+            return False
+        self.tris[0]['refine'] = True
+        return True

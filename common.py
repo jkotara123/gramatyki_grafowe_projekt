@@ -109,30 +109,48 @@ class TriMesh(nx.DiGraph):
 		neigh_bond = neigh_tri["bonds"][neigh_b]
 		return neigh_bond.refine_edge
 
-	def refine(self, t):
-		"""Try refining the triangle mesh. """
-		# per "Newest Vertex Bisection of Triangles Algorithm" page 19
-		# step 1.
-		p0 = P0(self, [t])
-		if not p0.iff(): return False
-		p0.apply()
-		# step 2.
-		p1 = P1(self, [t])
-		if not p1.iff(): return False
-		p1.apply()
-		# step 3.
-		p4 = P4(self, [t])
-		if p4.iff(): p4.apply()
-		# step 4.
-		# get refined bond - it is also opposite of the peak
-		bond = self.peak_opposite(t)
-		po_t, _ = self.neigh(t, bond.b)
-		p3 = P3(self, [t, po_t])
-		if p3.iff(): p3.apply()
-		# step 5.
-		p2 = P2(self, [t, po_t])
-		if p2.iff(): p2.apply()
+	def refine(self, t, on_step=None):
+		if not P0(self, [t]).iff() or self.compat_stack:
+			return False
 
+		def execute(rule, *labels):
+			production = rule(self, list(labels))
+			if not production.iff():
+				raise RuntimeError(f"{rule.__name__}: {labels}")
+			if production.apply() is False:
+				raise RuntimeError(f"{rule.__name__}: {labels}")
+			if on_step is not None:
+				on_step(rule.__name__, labels, self)
+
+		def split_marked(label):
+			if label in self.compat_stack:
+				raise RuntimeError("Cycle in compatibility chain")
+			self.compat_stack.append(label)
+			try:
+				while True:
+					bond = self.peak_opposite(label)
+					if bond is None or not bond.break_edge:
+						raise RuntimeError(f"Missing marked RE: {label}")
+					if bond.boundary:
+						execute(P4, label)
+						return
+					neighbor, index = self.neigh(label, bond.b)
+					if neighbor is None:
+						raise RuntimeError(f"Missing neighbor: {label}")
+					if self.nodes[neighbor]['bonds'][index].refine_edge:
+						execute(P3, label, neighbor)
+						return
+					if neighbor in self.compat_stack:
+						raise RuntimeError("Cycle in compatibility chain")
+					execute(P2, label, neighbor)
+					split_marked(neighbor)
+			finally:
+				self.compat_stack.pop()
+
+		execute(P0, t)
+		execute(P1, t)
+		split_marked(t)
+		return True
 
 
 	def assert_tri(self, t):
