@@ -51,6 +51,9 @@ class P3(Rule):
 		t1_label, t2_label = self.t1_label, self.t2_label
 		t1, t2 = self.g.nodes[t1_label], self.g.nodes[t2_label]
 
+		t1['refine']=False
+		t2['refine']=False	
+
 		# wybrac bond (b + 1) % 3 wzgledem wspolnej krawedzi w t1 (t1_inter_bond) oraz (b - 1) % 3 (t1_stay_bond)
 		t1_inter_idx = (self.t1_br.b + 1) % 3
 		t1_stay_idx = (self.t1_br.b - 1) % 3
