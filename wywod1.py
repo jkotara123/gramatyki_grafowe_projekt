@@ -40,7 +40,7 @@ def run_wywod1():
     def record(rule, labels, graph):
         steps.append((f'{rule}({", ".join(labels)})', deepcopy(graph)))
 
-    if not g.refine('T5', on_step=record):
+    if not g.refine('T6', on_step=record):
         raise RuntimeError('Nie można rozpocząć wywodu')
     return g, steps
 
