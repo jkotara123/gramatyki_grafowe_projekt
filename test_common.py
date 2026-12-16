@@ -74,7 +74,9 @@ def assert_conforming(g):
 def test_refine_iterative_boundary():
 	g = TriMesh()
 	g.add_tri(T0, [(0, 0), (2, 0), (0, 2)])
-	assert g.refine_iterative(T0)
+	steps = []
+	assert g.refine_iterative(T0, on_step=lambda t, message: steps.append(message))
+	assert [step.split(":", 1)[0] for step in steps if step.startswith("P")] == ["P0", "P1", "P4"]
 	assert len(g) == 2
 	assert (1, 0) in g.nodes[T0]["verts"]
 	assert g.refine_iterative(T0)
@@ -94,7 +96,17 @@ def test_refine_iterative_retries_after_neighbours_split(premarked):
 	g.nodes["A"]["bonds"][0].break_edge = premarked
 	assert not g.compat_divisible("A")
 	assert not g.compat_divisible("B")
-	assert g.refine_iterative("A")
+	steps = []
+
+	def record(t, message):
+		if message.startswith("P"):
+			steps.append((t, message.split(":", 1)[0]))
+
+	assert g.refine_iterative("A", on_step=record)
+	expected = [] if premarked else [("A", "P1")]
+	assert steps == expected + [
+		("A", "P2"), ("B", "P2"), ("C", "P4"), ("B", "P3"), ("A", "P3")
+	]
 	assert len(g) == 8  # One boundary split, then two paired splits.
 	assert (1, 1) in g.nodes["A"]["verts"]
 	assert not any(b.break_edge for t in g for b in g.nodes[t]["bonds"])

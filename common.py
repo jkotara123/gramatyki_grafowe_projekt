@@ -110,42 +110,34 @@ class TriMesh(nx.DiGraph):
 		return neigh_bond.refine_edge
 
 	def refine(self, t, *, on_step=None):
-		"""Try refining the mesh, optionally reporting each applied rule."""
-		# per "Newest Vertex Bisection of Triangles Algorithm" page 19
-		# step 1.
-		p0 = P0(self, [t])
-		if not p0.iff(): return False
-		p0.apply()
-		if on_step is not None:
-			on_step(t, "P0: marked the triangle for refinement")
-		# step 2.
-		p1 = P1(self, [t])
-		if not p1.iff(): return False
-		p1.apply()
-		if on_step is not None:
-			on_step(t, "P1: marked the refinement edge for splitting")
-		# step 3.
+		"""Try to split a marked edge; return False if no split occurred."""
+		bond = self.peak_opposite(t)
+		if bond is None or not bond.break_edge:
+			return False
+
 		p4 = P4(self, [t])
 		if p4.iff():
 			p4.apply()
+			self.nodes[t]["refine"] = False
 			if on_step is not None:
 				on_step(t, "P4: split at the boundary")
-		# step 4.
-		# get refined bond - it is also opposite of the peak
-		bond = self.peak_opposite(t)
+			return True
+
 		po_t, _ = self.neigh(t, bond.b)
+		if po_t is None:
+			return False
 		p3 = P3(self, [t, po_t])
-		if p3.iff():
-			p3.apply()
+		if p3.iff() and p3.apply():
+			self.nodes[t]["refine"] = False
+			self.nodes[po_t]["refine"] = False
 			if on_step is not None:
 				on_step(t, f"P3: split together with {po_t}")
-		# step 5.
-		p2 = P2(self, [t, po_t])
-		if p2.iff():
-			p2.apply()
-			if on_step is not None:
-				on_step(t, f"P2: passed the break mark to {po_t}")
+			return True
 
+		p2 = P2(self, [t, po_t])
+		if p2.iff() and p2.apply() and on_step is not None:
+			on_step(t, f"P2: passed the break mark to {po_t}")
+		return False
 
 
 	def refine_iterative(self, start, *, on_step=None):
@@ -159,6 +151,33 @@ class TriMesh(nx.DiGraph):
 			if on_step is not None:
 				on_step(start, "Stopped: triangle not found")
 			return False
+
+		# Initialize only the starting triangle. P2 marks any blockers.
+		bond = self.peak_opposite(start)
+		if bond is None:
+			if on_step is not None:
+				on_step(start, "Stopped: no refinement edge")
+			return False
+		p0 = P0(self, [start])
+		if p0.iff():
+			p0.apply()
+			if on_step is not None:
+				on_step(start, "P0: marked the triangle for refinement")
+		elif not self.nodes[start]["refine"]:
+			# P0 requires compatibility; register the pending request here so
+			# P1 can mark the edge and P2 can resolve the dependency.
+			self.nodes[start]["refine"] = True
+			if on_step is not None:
+				on_step(start, "Marked a pending refinement request")
+		if not bond.break_edge:
+			p1 = P1(self, [start])
+			if not p1.apply():
+				if on_step is not None:
+					on_step(start, "Stopped: cannot mark the refinement edge")
+				return False
+			if on_step is not None:
+				on_step(start, "P1: marked the refinement edge for splitting")
+
 		stack = self.compat_stack
 		stack.append(start)
 		active = {start}
@@ -181,6 +200,11 @@ class TriMesh(nx.DiGraph):
 					if on_step is not None:
 						reason = "dependency cycle" if neighbour in active else "cannot split this triangle"
 						on_step(t, f"Stopped: {reason}")
+					return False
+				neighbour_bond = self.peak_opposite(neighbour)
+				if neighbour_bond is None or not neighbour_bond.break_edge:
+					if on_step is not None:
+						on_step(t, f"Stopped: cannot mark the refinement edge of {neighbour}")
 					return False
 				# A split may move this glue to a new child. Keep only the
 				# waiting triangle on the stack and look up its glue on retry.
