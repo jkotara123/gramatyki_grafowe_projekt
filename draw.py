@@ -232,3 +232,56 @@ def visualize_refinement(g, start, *, show=True):
 	if show:
 		plt.show()
 	return fig
+
+def visualize_refinements(g, start_list, *, show=True):
+	"""Play back stack visits and rule applications without modifying g."""
+	working = deepcopy(g)
+	frames = []
+
+	for i, start in enumerate(start_list):
+		def record(current, message):
+			frames.append((deepcopy(working), current, f"Adaptacja {i+1}: " + message))
+
+		working.refine_iterative(start, on_step=record)
+		# Use positions from the final graph so existing vertices do not jump around.
+	pos = nx.spring_layout(working, seed=42, scale=max(4, len(working) ** 0.5 * 2))
+	fig, (mesh_ax, graph_ax) = plt.subplots(1, 2, figsize=(13, 7))
+	fig.subplots_adjust(bottom=0.16, top=0.86)
+	previous = Button(fig.add_axes([0.34, 0.04, 0.14, 0.06]), "Previous")
+	following = Button(fig.add_axes([0.52, 0.04, 0.14, 0.06]), "Next")
+	title = fig.suptitle("")
+	index = 0
+
+	def render():
+		mesh, current, message = frames[index]
+		mesh_ax.clear()
+		graph_ax.clear()
+		trimesh_vis_vert(mesh, ax=mesh_ax, current=current)
+		trimesh_vis_cp(mesh, pos=pos, ax=graph_ax, current=current)
+		mesh_ax.set_title("Triangle mesh")
+		graph_ax.set_title("CP graph")
+		title.set_text(f"Step {index + 1} of {len(frames)} · Vertex {current}\n{message}")
+		for button, enabled in ((previous, index > 0), (following, index < len(frames) - 1)):
+			button.set_active(enabled)
+			button.label.set_color("black" if enabled else "0.55")
+		fig.canvas.draw_idle()
+
+	def move(offset):
+		nonlocal index
+		target = index + offset
+		if 0 <= target < len(frames):
+			index = target
+			render()
+
+	def on_key(event):
+		if event.key in ("left", "right"):
+			move(-1 if event.key == "left" else 1)
+
+	previous.on_clicked(lambda event: move(-1))
+	following.on_clicked(lambda event: move(1))
+	fig.canvas.mpl_connect("key_press_event", on_key)
+	render()
+	if show:
+		plt.show()
+	return fig
+

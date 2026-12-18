@@ -1,5 +1,6 @@
 from common import TriMesh
-from draw import visualize_refinement
+from draw import trimesh_vis_vert, visualize_refinements
+from visualize_p1 import visualize
 
 if __name__ == "__main__":
 	g = TriMesh()
@@ -17,4 +18,4 @@ if __name__ == "__main__":
 	g.glue_tris(2, 1, 3, 2)
 	g.glue_tris(3, 1, 0, 2)
 
-	visualize_refinement(g, 0)
+	visualize_refinements(g, [0, "0_1", "0_1_1", "0_1_1"])
