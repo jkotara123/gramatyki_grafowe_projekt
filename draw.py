@@ -5,7 +5,7 @@ import matplotlib.collections as pcl
 import networkx as nx
 import math
 
-def trimesh_vis_cp(g, pos=None, node_radius=1.0, bond_radius=0.2, ax=None):
+def trimesh_vis_cp(g, pos=None, node_radius=1.0, bond_radius=0.2, ax=None, fontsize=9, label_offset=0.65):
 	node_style = {
 		"edgecolor": "#000", "facecolor": "#fff"
 	}
@@ -28,7 +28,7 @@ def trimesh_vis_cp(g, pos=None, node_radius=1.0, bond_radius=0.2, ax=None):
 			x, y, text,
 			horizontalalignment='center',
 			verticalalignment='center',
-			fontsize=9
+			fontsize=fontsize
 		)
 
 	for t, tri in g.nodes(data=True):
@@ -61,7 +61,7 @@ def trimesh_vis_cp(g, pos=None, node_radius=1.0, bond_radius=0.2, ax=None):
 
 			text(bx, by, str(bond.b))
 
-			distance = node_radius + bond_radius + 0.65
+			distance = node_radius + bond_radius + label_offset
 
 			text(
 				x + distance * math.cos(angle),
@@ -90,7 +90,7 @@ def trimesh_vis_cp(g, pos=None, node_radius=1.0, bond_radius=0.2, ax=None):
 		ax.plot([x0, x1], [y0, y1], color="black", zorder=0)
 
 
-	extent = node_radius + bond_radius + 1.0
+	extent = node_radius + bond_radius + label_offset + 0.8
 
 	xs, ys = zip(*(pos[t] for t in g.nodes))
 
