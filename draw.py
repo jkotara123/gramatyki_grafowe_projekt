@@ -3,7 +3,7 @@ from common import norm
 import matplotlib.pyplot as plt
 import matplotlib.patches as pat
 import matplotlib.collections as pcl
-from matplotlib.widgets import Button
+from matplotlib.widgets import Button, Slider
 import networkx as nx
 import math
 
@@ -110,7 +110,7 @@ def trimesh_vis_cp(g, pos=None, node_radius=1.0, bond_radius=0.2, ax=None, curre
 	return ax
 
 
-def trimesh_vis_vert(g, ax=None, explode=0.1, current=None):
+def trimesh_vis_vert(g, ax=None, explode=0.1, labels=True, current=None):
 	base_style = {
 		"edgecolor": "#000", "facecolor": "#fff"
 	}
@@ -163,7 +163,8 @@ def trimesh_vis_vert(g, ax=None, explode=0.1, current=None):
 			vp = (lerp(v1, c, explode), lerp(v2, c, explode))
 			ax.add_patch(pat.Polygon(vp, **style))
 		x, y = c
-		text(x, y, f"{t}")
+		if labels:
+			text(x, y, f"{t}")
 
 	points = [point for _, tri in g.nodes(data=True) for point in tri["verts"]]
 	if points:
@@ -175,6 +176,93 @@ def trimesh_vis_vert(g, ax=None, explode=0.1, current=None):
 	ax.set_aspect("equal", adjustable="box")
 	ax.set_anchor("C")
 	ax.set_axis_off()
+
+	if own_figure:
+		plt.show()
+
+	return ax
+
+
+def trimesh_vis_vert_3d(g, height_func, ax=None, explode=0.1):
+	"""Draw the triangle mesh as a 3D surface using plot_trisurf.
+
+	height_func: callable (x, y) -> float giving the z value at each vertex.
+	yaw: azimuthal view angle in degrees (passed to ax.view_init).
+	elev: elevation view angle in degrees.
+	yaw_slider: if True and own_figure, attach a Slider widget below the
+		plot to interactively control yaw in 15-degree increments.
+	"""
+	own_figure = ax is None
+
+	if own_figure:
+		fig = plt.figure(figsize=(10, 7))
+		ax = fig.add_subplot(111, projection="3d")
+
+	def center(verts):
+		xa, ya = 0, 0
+		for vert in verts:
+			x, y = vert
+			xa += x
+			ya += y
+
+		n = len(verts)
+		assert n > 0
+		return xa / n, ya / n
+
+	def lerp(a, b, w):
+		ax_, ay = a
+		bx, by = b
+		return (ax_ * (1 - w) + bx * w, ay * (1 - w) + by * w)
+
+	# Collect unique vertices and build triangle connectivity.
+	vert_index = {}
+	verts_x, verts_y, verts_z = [], [], []
+	triangles = []
+
+	for t, tri in g.nodes(data=True):
+		c = center(tri["verts"])
+		idxs = []
+		for v in tri["verts"]:
+			# Apply explode offset toward the triangle center.
+			vx, vy = lerp(v, c, explode)
+			key = (vx, vy)
+			if key not in vert_index:
+				vert_index[key] = len(verts_x)
+				verts_x.append(vx)
+				verts_y.append(vy)
+				verts_z.append(height_func(vx, vy))
+			idxs.append(vert_index[key])
+		triangles.append(idxs)
+
+	if triangles:
+		ax.plot_trisurf(
+			verts_x, verts_y, verts_z,
+			triangles=triangles,
+			cmap="viridis",
+			edgecolor="#000",
+			linewidth=0.3,
+			alpha=0.9,
+		)
+
+	# Overlay styled edges (break_edge / refine_edge) as 3D lines.
+	for t, tri in g.nodes(data=True):
+		c = center(tri["verts"])
+		for b, bond in enumerate(tri["bonds"]):
+			if not (bond.break_edge or bond.refine_edge):
+				continue
+			v1, v2 = g.vert_pos(t, b)
+			p1 = lerp(v1, c, explode)
+			p2 = lerp(v2, c, explode)
+			z1 = height_func(*p1)
+			z2 = height_func(*p2)
+			if bond.break_edge:
+				color, lw = "forestgreen", 2.5
+			else:
+				color, lw = "#f00", 1.5
+			ax.plot(
+				[p1[0], p2[0]], [p1[1], p2[1]], [z1, z2],
+				color=color, linewidth=lw,
+			)
 
 	if own_figure:
 		plt.show()
