@@ -1,3 +1,4 @@
+import matplotlib.pyplot as plt
 from height import load_image, HeightTriMesh
 from draw import trimesh_vis_vert_3d
 
@@ -21,6 +22,9 @@ if __name__ == "__main__":
 	max_iterations = 20
 
 	for i in range(max_iterations):
+		trimesh_vis_vert_3d(g, lambda x, y: g.sampler[x, y], explode=0)
+		plt.show()
+
 		# Compute error for every triangle currently in the mesh.
 		errors = {}
 		for t in g.nodes:
@@ -54,5 +58,3 @@ if __name__ == "__main__":
 
 		if not refined_any:
 			break
-
-	trimesh_vis_vert_3d(g, lambda x, y: g.sampler[x, y], explode=0)

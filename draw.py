@@ -1,9 +1,7 @@
 from copy import deepcopy
-from common import norm
 import matplotlib.pyplot as plt
 import matplotlib.patches as pat
-import matplotlib.collections as pcl
-from matplotlib.widgets import Button, Slider
+from matplotlib.widgets import Button
 import networkx as nx
 import math
 
@@ -131,27 +129,11 @@ def trimesh_vis_vert(g, ax=None, explode=0.1, labels=True, current=None):
 			fontsize=9
 		)
 
-	def center(verts):
-		xa, ya = 0, 0
-		for vert in verts:
-			x, y = vert
-			xa += x
-			ya += y
-		
-		n = len(verts)
-		assert n > 0
-		return xa / n, ya / n
-
-	def lerp(a, b, w):
-		ax, ay = a
-		bx, by = b
-		return (ax * (1 - w) + bx * w, ay * (1 - w) + by * w)
-
 	for t, tri in g.nodes(data=True):
 		verts = tri["verts"]
 		c = center(verts)
 		if t == current:
-			ax.add_patch(pat.Polygon([lerp(v, c, explode) for v in verts], facecolor="#ffdb70"))
+			ax.add_patch(pat.Polygon([lerp2(v, c, explode) for v in verts], facecolor="#ffdb70"))
 		for b, bond in enumerate(tri["bonds"]):
 			style = dict(base_style)
 			if bond.break_edge:
@@ -160,7 +142,7 @@ def trimesh_vis_vert(g, ax=None, explode=0.1, labels=True, current=None):
 			elif bond.refine_edge:
 				style["edgecolor"] = "#f00"
 			v1, v2 = g.vert_pos(t, b)
-			vp = (lerp(v1, c, explode), lerp(v2, c, explode))
+			vp = (lerp2(v1, c, explode), lerp2(v2, c, explode))
 			ax.add_patch(pat.Polygon(vp, **style))
 		x, y = c
 		if labels:
@@ -183,36 +165,27 @@ def trimesh_vis_vert(g, ax=None, explode=0.1, labels=True, current=None):
 	return ax
 
 
-def trimesh_vis_vert_3d(g, height_func, ax=None, explode=0.1):
-	"""Draw the triangle mesh as a 3D surface using plot_trisurf.
+def center(verts):
+	xa, ya = 0, 0
+	for vert in verts:
+		x, y = vert
+		xa += x
+		ya += y
 
-	height_func: callable (x, y) -> float giving the z value at each vertex.
-	yaw: azimuthal view angle in degrees (passed to ax.view_init).
-	elev: elevation view angle in degrees.
-	yaw_slider: if True and own_figure, attach a Slider widget below the
-		plot to interactively control yaw in 15-degree increments.
-	"""
-	own_figure = ax is None
+	n = len(verts)
+	assert n > 0
+	return xa / n, ya / n
 
-	if own_figure:
-		fig = plt.figure(figsize=(10, 7))
-		ax = fig.add_subplot(111, projection="3d")
 
-	def center(verts):
-		xa, ya = 0, 0
-		for vert in verts:
-			x, y = vert
-			xa += x
-			ya += y
-
-		n = len(verts)
-		assert n > 0
-		return xa / n, ya / n
-
-	def lerp(a, b, w):
-		ax_, ay = a
+def lerp2(a, b, w):
+		ax, ay = a
 		bx, by = b
-		return (ax_ * (1 - w) + bx * w, ay * (1 - w) + by * w)
+		return (ax * (1 - w) + bx * w, ay * (1 - w) + by * w)
+
+
+def trimesh_vis_vert_3d(g, height_func, explode=0.1):
+	fig = plt.figure(figsize=(10, 7))
+	ax = fig.add_subplot(111, projection="3d")
 
 	# Collect unique vertices and build triangle connectivity.
 	vert_index = {}
@@ -224,7 +197,7 @@ def trimesh_vis_vert_3d(g, height_func, ax=None, explode=0.1):
 		idxs = []
 		for v in tri["verts"]:
 			# Apply explode offset toward the triangle center.
-			vx, vy = lerp(v, c, explode)
+			vx, vy = lerp2(v, c, explode)
 			key = (vx, vy)
 			if key not in vert_index:
 				vert_index[key] = len(verts_x)
@@ -251,8 +224,8 @@ def trimesh_vis_vert_3d(g, height_func, ax=None, explode=0.1):
 			if not (bond.break_edge or bond.refine_edge):
 				continue
 			v1, v2 = g.vert_pos(t, b)
-			p1 = lerp(v1, c, explode)
-			p2 = lerp(v2, c, explode)
+			p1 = lerp2(v1, c, explode)
+			p2 = lerp2(v2, c, explode)
 			z1 = height_func(*p1)
 			z2 = height_func(*p2)
 			if bond.break_edge:
@@ -263,9 +236,6 @@ def trimesh_vis_vert_3d(g, height_func, ax=None, explode=0.1):
 				[p1[0], p2[0]], [p1[1], p2[1]], [z1, z2],
 				color=color, linewidth=lw,
 			)
-
-	if own_figure:
-		plt.show()
 
 	return ax
 
