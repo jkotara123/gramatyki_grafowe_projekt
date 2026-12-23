@@ -151,7 +151,7 @@ class TriMesh(nx.DiGraph):
 		"""
 		def msg(label, message):
 			if on_step is not None:
-				on_step(label, "Stopped: triangle not found")
+				on_step(label, message)
 
 		if start not in self:
 			msg(start, "Stopped: triangle not found")

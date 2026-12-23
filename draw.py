@@ -213,8 +213,7 @@ def trimesh_vis_vert_3d(g, height_func, explode=0.1):
 			triangles=triangles,
 			cmap="viridis",
 			edgecolor="#000",
-			linewidth=0.3,
-			alpha=0.9,
+			linewidth=0.3
 		)
 
 	# Overlay styled edges (break_edge / refine_edge) as 3D lines.
